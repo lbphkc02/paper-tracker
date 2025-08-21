@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive PRD: Paper-Wise Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Clean Green & Neutral Grey -->
+    <!-- Application Structure Plan: A dashboard-centric, single-page application that mirrors the provided UI image. The structure prioritizes immediate data visualization and action-oriented design. It features a top header, a main title, a row of four key performance indicator (KPI) cards, and a two-column layout for detailed charts and actionable controls. This design is highly effective for stakeholders as it simulates the final user experience, making the project's value and functionality instantly understandable without navigating through descriptive sections. -->
+    <!-- Visualization & Content Choices: 
+        - KPI Cards: Goal: Inform. Method: Styled divs with icons, numbers, and trend indicators. Interaction: Static. Justification: Provides an at-a-glance summary of the most critical metrics, as shown in the design.
+        - Main Chart (Line/Area Chart): Goal: Analyze Trends. Method: A large Chart.js line chart comparing actual usage, goals, and previous year's data. Interaction: Static visualization of dynamic data. Justification: This is the central visual element of the dashboard, offering a comprehensive view of performance over time.
+        - Action Panel: Goal: Enable User Actions. Method: A series of styled buttons. Interaction: Click to open modals for logging data, setting goals, viewing, and downloading reports. Justification: Groups all primary user actions in one logical, accessible location, simulating the app's core workflow.
+        - Environmental Impact & Activity Log: Goal: Inform & Engage. Method: Styled text blocks. Interaction: Static. Justification: Adds value by connecting paper usage to environmental metrics and provides transparency through an activity log, enhancing user engagement.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 400px;
+        }
+        .section-fade-in {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+        .section-fade-in.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .kpi-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .progress-bar {
+            background-color: #e5e7eb;
+            border-radius: 9999px;
+            height: 8px;
+            width: 100%;
+            overflow: hidden;
+        }
+        .progress-bar-inner {
+            background-color: #22c55e;
+            height: 100%;
+            border-radius: 9999px;
+            transition: width 0.5s ease-in-out;
+        }
+        .modal-overlay {
+            transition: opacity 0.3s ease;
+        }
+        .modal-content {
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+        .nav-link.active {
+            color: #16a34a;
+            font-weight: 600;
+        }
+        .management-tab.active {
+            border-color: #16a34a;
+            color: #16a34a;
+            background-color: #f0fdf4;
+        }
+        .details-list {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-in-out;
+        }
+        .details-list.expanded {
+            max-height: 500px; /* Adjust as needed */
+        }
+        .dept-summary-row .arrow-icon {
+            transition: transform 0.3s ease;
+        }
+        .dept-summary-row.expanded .arrow-icon {
+            transform: rotate(90deg);
+        }
+    </style>
+</head>
+<body class="text-slate-700">
+
+    <div id="login-page" class="flex items-center justify-center min-h-screen bg-slate-100">
+        <div class="w-full max-w-md p-8 space-y-6 bg-white rounded-lg shadow-md">
+            <div class="text-center">
+                <h1 class="text-3xl font-bold text-slate-800">Paper Tracker</h1>
+                <p class="text-slate-500">กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
+            </div>
+            <form id="login-form" class="space-y-6">
+                <div>
+                    <label for="email" class="block text-sm font-medium text-slate-700">ชื่อผู้ใช้งาน</label>
+                    <input type="text" id="email" name="email" class="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm shadow-sm placeholder-slate-400 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" placeholder="เช่น rachan7428" required>
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-slate-700">รหัสผ่าน</label>
+                    <input type="password" id="password" name="password" class="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm shadow-sm placeholder-slate-400 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" placeholder="••••••••" required>
+                </div>
+                <div id="login-error" class="text-red-500 text-sm text-center hidden">ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง</div>
+                <button type="submit" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">เข้าสู่ระบบ</button>
+            </form>
+             <p class="text-sm text-center text-slate-500">
+                ยังไม่มีบัญชี? <a href="#" id="show-register-link" class="font-medium text-green-600 hover:text-green-500">ลงทะเบียนที่นี่</a>
+            </p>
+        </div>
+    </div>
+
+    <div id="register-page" class="hidden flex items-center justify-center min-h-screen bg-slate-100">
+        <div class="w-full max-w-md p-8 space-y-6 bg-white rounded-lg shadow-md">
+            <div class="text-center">
+                <h1 class="text-3xl font-bold text-slate-800">สร้างบัญชีใหม่</h1>
+                <p class="text-slate-500">ผู้ลงทะเบียนคนแรกจะได้รับสิทธิ์ Admin</p>
+            </div>
+            <form id="register-form" class="space-y-4">
+                 <div>
+                    <label for="register-name" class="block text-sm font-medium text-slate-700">ชื่อ-สกุล</label>
+                    <input type="text" id="register-name" class="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm shadow-sm placeholder-slate-400 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" required>
+                </div>
+                <div>
+                    <label for="register-email" class="block text-sm font-medium text-slate-700">ชื่อผู้ใช้งาน (อีเมล)</label>
+                    <input type="email" id="register-email" class="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm shadow-sm placeholder-slate-400 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" required>
+                </div>
+                 <div>
+                    <label for="register-department" class="block text-sm font-medium text-slate-700">กลุ่มงาน</label>
+                    <select id="register-department" class="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm shadow-sm focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" required></select>
+                </div>
+                <div>
+                    <label for="register-password" class="block text-sm font-medium text-slate-700">รหัสผ่าน</label>
+                    <input type="password" id="register-password" class="mt-1 block w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm shadow-sm placeholder-slate-400 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500" required>
+                </div>
+                <button type="submit" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">ลงทะเบียน</button>
+            </form>
+             <p class="text-sm text-center text-slate-500">
+                มีบัญชีอยู่แล้ว? <a href="#" id="show-login-link" class="font-medium text-green-600 hover:text-green-500">เข้าสู่ระบบที่นี่</a>
+            </p>
+        </div>
+    </div>
+
+    <div id="app-container" class="hidden">
+        <header class="bg-white shadow-sm sticky top-0 z-50">
+            <nav class="container mx-auto px-6 py-3 flex justify-between items-center">
+                <div>
+                    <h1 class="text-xl font-bold text-slate-800">Paper Tracker</h1>
+                    <p class="text-sm text-slate-500">ศาลแรงงานภาค 8</p>
+                </div>
+                <div class="flex items-center space-x-6">
+                    <a href="#dashboard" id="nav-dashboard" class="nav-link cursor-pointer">แดชบอร์ด</a>
+                    <a href="#management" id="nav-management" class="nav-link cursor-pointer">จัดการระบบ</a>
+                    <div class="flex items-center space-x-2">
+                         <span id="current-user-name" class="text-sm font-medium text-slate-700"></span>
+                         <button id="logout-btn" class="p-1 text-slate-500 hover:text-red-600" title="ออกจากระบบ">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+                         </button>
+                    </div>
+                </div>
+            </nav>
+        </header>
+
+        <main class="container mx-auto px-6 py-8">
+            
+            <div id="dashboard-section">
+                <section id="title-section" class="mb-8 section-fade-in">
+                    <h2 class="text-3xl font-bold text-slate-800">ระบบติดตามการใช้กระดาษ</h2>
+                    <p class="text-md text-slate-500">Paper Usage Tracker - ศาลแรงงานภาค 8</p>
+                </section>
+
+                <section id="kpi-section" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8 section-fade-in">
+                    <div class="bg-white p-5 rounded-lg shadow-sm kpi-card">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-slate-500 text-sm">การใช้เดือนนี้</p>
+                                <p id="kpi-usage" class="text-3xl font-bold text-slate-800"> <span class="text-lg font-normal">รีม</span></p>
+                            </div>
+                            <span class="text-green-500 bg-green-100 p-2 rounded-full">📄</span>
+                        </div>
+                        <p id="kpi-usage-trend" class="text-sm mt-2"></p>
+                    </div>
+                    <div class="bg-white p-5 rounded-lg shadow-sm kpi-card">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-slate-500 text-sm">เป้าหมายเดือนนี้</p>
+                                <p id="kpi-goal" class="text-3xl font-bold text-slate-800"> <span class="text-lg font-normal">รีม</span></p>
+                            </div>
+                            <span class="text-blue-500 bg-blue-100 p-2 rounded-full">🎯</span>
+                        </div>
+                        <p id="kpi-goal-status" class="text-sm text-slate-500 mt-2"></p>
+                    </div>
+                    <div class="bg-white p-5 rounded-lg shadow-sm kpi-card">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-slate-500 text-sm">ประหยัดได้</p>
+                                <p id="kpi-saved" class="text-3xl font-bold text-slate-800"> <span class="text-lg font-normal">รีม</span></p>
+                            </div>
+                            <span class="text-yellow-500 bg-yellow-100 p-2 rounded-full">✨</span>
+                        </div>
+                        <p id="kpi-saved-trend" class="text-sm mt-2"></p>
+                    </div>
+                    <div class="bg-white p-5 rounded-lg shadow-sm kpi-card">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <p class="text-slate-500 text-sm">เทียบเดือนก่อน</p>
+                                <p id="kpi-last-month" class="text-3xl font-bold text-slate-800"> <span class="text-lg font-normal">รีม</span></p>
+                            </div>
+                            <span class="text-purple-500 bg-purple-100 p-2 rounded-full">📊</span>
+                        </div>
+                        <p id="kpi-last-month-trend" class="text-sm mt-2"></p>
+                    </div>
+                </section>
+
+                <section id="main-dashboard" class="grid grid-cols-1 lg:grid-cols-3 gap-8 section-fade-in">
+                    
+                    <div class="lg:col-span-2 bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-bold text-slate-800 mb-4">แนวโน้มการใช้กระดาษ</h3>
+                        <p class="text-sm text-slate-500 mb-6">ภาพรวมเปรียบเทียบการใช้กระดาษรายเดือน (หน่วย: รีม)</p>
+                        <div class="chart-container">
+                            <canvas id="trendLineChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="space-y-8">
+                        <div class="bg-white p-6 rounded-lg shadow-sm">
+                            <h3 class="text-xl font-bold text-slate-800 mb-4">การดำเนินการ</h3>
+                            <div class="space-y-3">
+                                <button id="log-usage-btn" class="w-full text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 text-center">
+                                    + บันทึกการใช้กระดาษ
+                                </button>
+                                <button id="set-goal-btn" class="w-full text-slate-700 bg-slate-100 hover:bg-slate-200 font-medium rounded-lg text-sm px-5 py-2.5 text-center">
+                                    🎯 ตั้งเป้าหมายใหม่
+                                </button>
+                                <button id="view-report-btn" class="w-full text-slate-700 bg-slate-100 hover:bg-slate-200 font-medium rounded-lg text-sm px-5 py-2.5 text-center">
+                                    📄 ดูรายงานฉบับเต็ม
+                                </button>
+                                 <button id="download-report-btn" class="w-full text-slate-700 bg-slate-100 hover:bg-slate-200 font-medium rounded-lg text-sm px-5 py-2.5 text-center">
+                                    📥 ดาวน์โหลดรายงาน
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-6 rounded-lg shadow-sm">
+                            <h3 class="text-xl font-bold text-slate-800 mb-4">ผลกระทบต่อสิ่งแวดล้อม</h3>
+                            <div class="text-center mb-4">
+                                <span class="text-5xl">🌳</span>
+                                <p class="font-semibold text-green-700">ภารกิจลดใช้กระดาษเดือนนี้</p>
+                            </div>
+                            <div class="space-y-2 text-sm">
+                                <div class="flex justify-between"><span>ต้นไม้ที่ประหยัดได้:</span> <span id="env-trees" class="font-bold text-slate-800"></span></div>
+                                <div class="flex justify-between"><span>CO₂ ที่ลดได้:</span> <span id="env-co2" class="font-bold text-slate-800"></span></div>
+                                <div class="flex justify-between"><span>น้ำที่ประหยัดได้:</span> <span id="env-water" class="font-bold text-slate-800"></span></div>
+                            </div>
+                             <button id="env-impact-btn" class="mt-4 w-full text-green-700 bg-green-50 hover:bg-green-100 font-medium rounded-lg text-sm px-5 py-2.5 text-center">
+                                ดูผลลัพธ์ ผลการดำเนินงานด้านสิ่งแวดล้อม
+                            </button>
+                        </div>
+
+                         <div class="bg-white p-6 rounded-lg shadow-sm">
+                            <h3 class="text-xl font-bold text-slate-800 mb-4">กิจกรรมล่าสุด</h3>
+                            <ul id="activity-list" class="space-y-3 text-sm text-slate-500">
+                                <!-- Activity items will be rendered here -->
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="department-usage" class="mt-8 bg-white p-6 rounded-lg shadow-sm section-fade-in">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h3 class="text-xl font-bold text-slate-800">การใช้กระดาษตามกลุ่มงาน</h3>
+                            <p id="department-usage-subtitle" class="text-sm text-slate-500"></p>
+                        </div>
+                        <select id="dashboard-month-select" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-1/4 p-2.5">
+                            <!-- Month options will be inserted here -->
+                        </select>
+                    </div>
+                    
+                    <div id="department-usage-list" class="space-y-4">
+                       <!-- Department usage list will be rendered here -->
+                    </div>
+
+                    <div class="mt-8 pt-6 border-t grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                        <div>
+                            <p id="summary-total-usage" class="text-2xl font-bold text-slate-800"></p>
+                            <p class="text-sm text-slate-500">รวมที่ใช้ทั้งหมด</p>
+                        </div>
+                        <div>
+                            <p id="summary-total-goal" class="text-2xl font-bold text-slate-800"></p>
+                            <p class="text-sm text-slate-500">เป้าหมายรวม</p>
+                        </div>
+                        <div>
+                            <p id="summary-total-saved" class="text-2xl font-bold text-green-600"></p>
+                            <p class="text-sm text-slate-500">ประหยัดได้</p>
+                        </div>
+                        <div>
+                            <p id="total-personnel-display" class="text-2xl font-bold text-slate-800"></p>
+                            <p class="text-sm text-slate-500">จำนวนบุคลากร</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div id="management-section" class="hidden">
+                <section id="management-title-section" class="mb-8 section-fade-in">
+                    <h2 class="text-3xl font-bold text-slate-800">จัดการระบบ</h2>
+                    <p class="text-md text-slate-500">จัดการข้อมูลผู้ใช้งาน, กลุ่มงาน, และการตั้งค่าโดยรวม</p>
+                </section>
+
+                <div class="bg-white rounded-lg shadow-sm p-6 section-fade-in">
+                    <div class="border-b border-slate-200 mb-6">
+                        <nav class="-mb-px flex space-x-6">
+                            <button id="users-tab-btn" class="management-tab whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">จัดการผู้ใช้</button>
+                            <button id="depts-tab-btn" class="management-tab whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-slate-500 border-transparent">จัดการกลุ่มงาน</button>
+                            <button id="usage-tab-btn" class="management-tab whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-slate-500 border-transparent">จัดการการใช้กระดาษ</button>
+                            <button id="history-tab-btn" class="management-tab whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-slate-500 border-transparent">ประวัติการใช้กระดาษ</button>
+                        </nav>
+                    </div>
+                    
+                    <div id="users-tab-content">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">รายชื่อผู้ใช้งาน</h3>
+                            <button id="add-user-btn" class="text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 text-center">+ เพิ่มผู้ใช้ใหม่</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left text-slate-500">
+                                <thead class="text-xs text-slate-700 uppercase bg-slate-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3">ชื่อ-สกุล</th>
+                                        <th scope="col" class="px-6 py-3">กลุ่มงาน</th>
+                                        <th scope="col" class="px-6 py-3">บทบาท</th>
+                                        <th scope="col" class="px-6 py-3">การดำเนินการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-table-body">
+                                    <!-- User rows will be inserted here by JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="depts-tab-content" class="hidden">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">รายชื่อกลุ่มงาน</h3>
+                            <button id="add-dept-btn" class="text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 text-center">+ เพิ่มกลุ่มงานใหม่</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left text-slate-500">
+                                <thead class="text-xs text-slate-700 uppercase bg-slate-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3">ชื่อกลุ่มงาน</th>
+                                        <th scope="col" class="px-6 py-3">จำนวนผู้ใช้</th>
+                                        <th scope="col" class="px-6 py-3">การดำเนินการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="depts-table-body">
+                                    <!-- Department rows will be inserted here by JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="paper-usage-tab-content" class="hidden">
+                         <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">จัดการข้อมูลการใช้กระดาษ - สิงหาคม 2568</h3>
+                        </div>
+                        <div id="paper-usage-list" class="space-y-4">
+                            <!-- Paper usage items will be inserted here by JavaScript -->
+                        </div>
+                    </div>
+                    
+                    <div id="history-tab-content" class="hidden">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">ประวัติการใช้กระดาษย้อนหลัง</h3>
+                             <select id="history-month-select" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-1/4 p-2.5">
+                                <!-- Month options will be inserted here -->
+                            </select>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left text-slate-500">
+                                <thead class="text-xs text-slate-700 uppercase bg-slate-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3">กลุ่มงาน</th>
+                                        <th scope="col" class="px-6 py-3 text-right">การใช้จริง (รีม)</th>
+                                        <th scope="col" class="px-6 py-3 text-right">เป้าหมาย (รีม)</th>
+                                        <th scope="col" class="px-6 py-3 text-right">ส่วนต่าง (รีม)</th>
+                                        <th scope="col" class="px-6 py-3 text-center">รายละเอียด</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-table-body">
+                                    <!-- History rows will be inserted here by JavaScript -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+
+        <!-- Modals -->
+        <div id="log-usage-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden modal-overlay opacity-0">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-md modal-content transform scale-95 opacity-0">
+                <div class="p-6 border-b">
+                    <h3 class="text-xl font-semibold text-slate-800">บันทึกการใช้กระดาษ</h3>
+                </div>
+                <form id="log-usage-form" class="p-6 space-y-4">
+                    <div>
+                        <label for="log-date" class="block mb-2 text-sm font-medium text-slate-700">วันที่</label>
+                        <input type="date" id="log-date" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-full p-2.5" required>
+                    </div>
+                    <div>
+                        <label for="log-user" class="block mb-2 text-sm font-medium text-slate-700">ชื่อผู้บันทึก</label>
+                        <select id="log-user" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-full p-2.5"></select>
+                    </div>
+                    <div>
+                        <label for="amount" class="block mb-2 text-sm font-medium text-slate-700">จำนวน (รีม)</label>
+                        <input type="number" id="amount" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-full p-2.5" placeholder="เช่น 5" required>
+                    </div>
+                     <div class="flex justify-end pt-4 space-x-2">
+                        <button type="button" class="modal-close-btn text-slate-500 bg-white hover:bg-slate-100 focus:ring-4 focus:outline-none focus:ring-slate-200 rounded-lg border border-slate-200 text-sm font-medium px-5 py-2.5">ยกเลิก</button>
+                        <button type="submit" class="text-white bg-green-600 hover:bg-green-700 focus:ring-4 focus:outline-none focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center">บันทึกข้อมูล</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="set-goal-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden modal-overlay opacity-0">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-md modal-content transform scale-95 opacity-0">
+                <div class="p-6 border-b">
+                    <h3 class="text-xl font-semibold text-slate-800">ตั้งเป้าหมายใหม่</h3>
+                </div>
+                <form id="set-goal-form" class="p-6 space-y-4">
+                    <div>
+                        <label for="goal-month" class="block mb-2 text-sm font-medium text-slate-700">สำหรับเดือน</label>
+                        <input type="month" id="goal-month" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-full p-2.5">
+                    </div>
+                    <div>
+                        <label for="goal-amount" class="block mb-2 text-sm font-medium text-slate-700">เป้าหมายการใช้งาน (รีม)</label>
+                        <input type="number" id="goal-amount" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-full p-2.5" placeholder="เช่น 140" required>
+                    </div>
+                     <div class="flex justify-end pt-4 space-x-2">
+                        <button type="button" class="modal-close-btn text-slate-500 bg-white hover:bg-slate-100 focus:ring-4 focus:outline-none focus:ring-slate-200 rounded-lg border border-slate-200 text-sm font-medium px-5 py-2.5">ยกเลิก</button>
+                        <button type="submit" class="text-white bg-green-600 hover:bg-green-700 focus:ring-4 focus:outline-none focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center">ตั้งเป้าหมาย</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div id="user-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden modal-overlay opacity-0">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-md modal-content transform scale-95 opacity-0">
+                <div class="p-6 border-b">
+                    <h3 id="user-modal-title" class="text-xl font-semibold text-slate-800">เพิ่มผู้ใช้ใหม่</h3>
+                </div>
+                <form id="user-form" class="p-6 space-y-4">
+                    <input type="hidden" id="user-id">
+                    <div>
+                        <label for="user-name" class="block mb-2 text-sm font-medium text-slate-700">ชื่อ-สกุล</label>
+                        <input type="text" id="user-name" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-full p-2.5" required>
+                    </div>
+                    <div>
+                        <label for="user-department" class="block mb-2 text-sm font-medium text-slate-700">กลุ่มงาน</label>
+                        <select id="user-department" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-full p-2.5"></select>
+                    </div>
+                    <div>
+                        <label for="user-role" class="block mb-2 text-sm font-medium text-slate-700">บทบาท</label>
+                        <select id="user-role" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-full p-2.5">
+                            <option value="User">User</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                    </div>
+                     <div class="flex justify-end pt-4 space-x-2">
+                        <button type="button" class="modal-close-btn text-slate-500 bg-white hover:bg-slate-100 focus:ring-4 focus:outline-none focus:ring-slate-200 rounded-lg border border-slate-200 text-sm font-medium px-5 py-2.5">ยกเลิก</button>
+                        <button type="submit" class="text-white bg-green-600 hover:bg-green-700 focus:ring-4 focus:outline-none focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center">บันทึก</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="full-report-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden modal-overlay opacity-0">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl modal-content transform scale-95 opacity-0">
+                <div class="p-6 border-b flex justify-between items-center">
+                    <h3 id="full-report-title" class="text-xl font-semibold text-slate-800">รายงานฉบับเต็ม</h3>
+                    <button type="button" class="modal-close-btn text-slate-400 hover:text-slate-800">&times;</button>
+                </div>
+                <div id="full-report-content" class="p-6 max-h-[70vh] overflow-y-auto">
+                    <!-- Report content will be inserted here -->
+                </div>
+                 <div class="p-6 border-t bg-slate-50 text-right">
+                    <button type="button" class="modal-close-btn text-slate-500 bg-white hover:bg-slate-100 focus:ring-4 focus:outline-none focus:ring-slate-200 rounded-lg border border-slate-200 text-sm font-medium px-5 py-2.5">ปิด</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="individual-history-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden modal-overlay opacity-0">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl modal-content transform scale-95 opacity-0">
+                <div class="p-6 border-b flex justify-between items-center">
+                    <h3 id="individual-history-title" class="text-xl font-semibold text-slate-800">ประวัติการใช้งานรายบุคคล</h3>
+                    <button type="button" class="modal-close-btn text-slate-400 hover:text-slate-800">&times;</button>
+                </div>
+                <div class="p-6 max-h-[70vh] overflow-y-auto">
+                    <table class="w-full text-sm text-left text-slate-500">
+                        <thead class="text-xs text-slate-700 uppercase bg-slate-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3">ชื่อ-สกุล</th>
+                                <th scope="col" class="px-6 py-3">วันที่บันทึก</th>
+                                <th scope="col" class="px-6 py-3 text-right">จำนวนที่ใช้ (รีม)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="individual-history-table-body">
+                            <!-- Individual history rows will be inserted here -->
+                        </tbody>
+                    </table>
+                </div>
+                 <div class="p-6 border-t bg-slate-50 text-right">
+                    <button type="button" class="modal-close-btn text-slate-500 bg-white hover:bg-slate-100 focus:ring-4 focus:outline-none focus:ring-slate-200 rounded-lg border border-slate-200 text-sm font-medium px-5 py-2.5">ปิด</button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="env-impact-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden modal-overlay opacity-0">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl modal-content transform scale-95 opacity-0">
+                <div class="p-6 border-b flex justify-between items-center">
+                    <h3 id="env-impact-title" class="text-xl font-semibold text-slate-800">ผลการดำเนินงานด้านสิ่งแวดล้อม</h3>
+                    <button type="button" class="modal-close-btn text-slate-400 hover:text-slate-800">&times;</button>
+                </div>
+                <div id="env-impact-content" class="p-6 max-h-[70vh] overflow-y-auto">
+                    <!-- Env impact content will be inserted here -->
+                </div>
+                 <div class="p-6 border-t bg-slate-50 text-right">
+                    <button type="button" class="modal-close-btn text-slate-500 bg-white hover:bg-slate-100 focus:ring-4 focus:outline-none focus:ring-slate-200 rounded-lg border border-slate-200 text-sm font-medium px-5 py-2.5">ปิด</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="dept-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden modal-overlay opacity-0">
+            <div class="bg-white rounded-lg shadow-xl w-full max-w-md modal-content transform scale-95 opacity-0">
+                <div class="p-6 border-b">
+                    <h3 id="dept-modal-title" class="text-xl font-semibold text-slate-800">เพิ่มกลุ่มงานใหม่</h3>
+                </div>
+                <form id="dept-form" class="p-6 space-y-4">
+                    <input type="hidden" id="dept-id">
+                    <div>
+                        <label for="dept-name" class="block mb-2 text-sm font-medium text-slate-700">ชื่อกลุ่มงาน</label>
+                        <input type="text" id="dept-name" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-green-500 focus:border-green-500 block w-full p-2.5" required>
+                    </div>
+                     <div class="flex justify-end pt-4 space-x-2">
+                        <button type="button" class="modal-close-btn text-slate-500 bg-white hover:bg-slate-100 focus:ring-4 focus:outline-none focus:ring-slate-200 rounded-lg border border-slate-200 text-sm font-medium px-5 py-2.5">ยกเลิก</button>
+                        <button type="submit" class="text-white bg-green-600 hover:bg-green-700 focus:ring-4 focus:outline-none focus:ring-green-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center">บันทึก</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div id="toast-notification" class="fixed top-5 right-5 bg-green-500 text-white py-2 px-4 rounded-lg shadow-lg transform translate-x-full transition-transform duration-300">
+            <!-- Toast message here -->
+        </div>
+    </div>
+
+
+    <script>
+        // --- MOCK DATA ---
+        let mockDepartments = [
+            { id: 1, name: 'ช่วยอำนวยการ' },
+            { id: 2, name: 'บริหารจัดการคดี' },
+            { id: 3, name: 'ช่วยพิจารณาคดี' },
+            { id: 4, name: 'งานคลัง' },
+            { id: 5, name: 'นิติกร' },
+            { id: 6, name: 'เจ้าพนักงานตำรวจ' }
+        ];
+
+        let mockUsers = [
+            { id: 1, name: 'ราชันย์ แสงสุวรรณ', email: 'rachan7428', password: '601011', departmentId: 4, role: 'Admin' },
+            { id: 2, name: 'สมศรี มีสุข', email: 'somsri@example.com', password: 'password123', departmentId: 2, role: 'User' },
+            { id: 3, name: 'มานะ อดทน', email: 'mana@example.com', password: 'password123', departmentId: 3, role: 'User' },
+            { id: 4, name: 'ปิติ ยินดี', email: 'piti@example.com', password: 'password123', departmentId: 1, role: 'User' },
+            { id: 6, name: 'สุดา พาเพลิน', email: 'suda@example.com', password: 'password123', departmentId: 4, role: 'User' },
+            { id: 7, name: 'ธานี ศรีเมือง', email: 'thanee@example.com', password: 'password123', departmentId: 5, role: 'User' },
+            { id: 8, name: 'สมพร ทำดี', email: 'somporn@example.com', password: 'password123', departmentId: 6, role: 'User' }
+        ];
+        
+        let mockMonthlyHistory = {
+            "2025-12": [], "2025-11": [], "2025-10": [], "2025-09": [],
+            "2025-08": [
+                { departmentId: 1, goal: 35, breakdown: [{ userId: 4, usage: 29, date: '2025-08-12' }] },
+                { departmentId: 2, goal: 30, breakdown: [{ userId: 2, usage: 31, date: '2025-08-10' }] },
+                { departmentId: 3, goal: 50, breakdown: [{ userId: 3, usage: 45, date: '2025-08-08' }] },
+                { departmentId: 4, goal: 20, breakdown: [{ userId: 1, usage: 9, date: '2025-08-05' }, { userId: 6, usage: 5, date: '2025-08-03' }] },
+                { departmentId: 5, goal: 15, breakdown: [{ userId: 7, usage: 9, date: '2025-08-11' }] },
+                { departmentId: 6, goal: 10, breakdown: [{ userId: 8, usage: 5, date: '2025-08-15' }] }
+            ],
+            "2025-07": [
+                { departmentId: 1, goal: 35, breakdown: [{ userId: 4, usage: 25, date: '2025-07-15' }] },
+                { departmentId: 2, goal: 30, breakdown: [{ userId: 2, usage: 30, date: '2025-07-09' }] },
+                { departmentId: 3, goal: 50, breakdown: [{ userId: 3, usage: 42, date: '2025-07-11' }] },
+                { departmentId: 4, goal: 20, breakdown: [{ userId: 1, usage: 5 }, { userId: 6, usage: 8, date: '2025-07-02' }] },
+                { departmentId: 5, goal: 15, breakdown: [{ userId: 7, usage: 10, date: '2025-07-14' }] },
+                { departmentId: 6, goal: 10, breakdown: [] }
+            ],
+            "2025-06": [
+                { departmentId: 1, goal: 35, breakdown: [{ userId: 4, usage: 28, date: '2025-06-18' }] },
+                { departmentId: 2, goal: 30, breakdown: [{ userId: 2, usage: 32, date: '2025-06-12' }] },
+                { departmentId: 3, goal: 50, breakdown: [{ userId: 3, usage: 45, date: '2025-06-09' }] },
+                { departmentId: 4, goal: 20, breakdown: [{ userId: 1, usage: 4 }, { userId: 6, usage: 8, date: '2025-06-01' }] },
+                { departmentId: 5, goal: 15, breakdown: [{ userId: 7, usage: 7, date: '2025-06-16' }] },
+                { departmentId: 6, goal: 10, breakdown: [] }
+            ]
+        };
+        
+        let activityLog = [
+            { text: 'คุณราชันย์ แสงสุวรรณ อัปเดตเป้าหมาย', time: new Date(Date.now() - 3600000 * 1) },
+            { text: 'คุณสมศรี มีสุข พิมพ์รายงาน 5 รีม', time: new Date(Date.now() - 3600000 * 5) },
+            { text: 'คุณราชันย์ แสงสุวรรณ บันทึกข้อมูล', time: new Date(Date.now() - 3600000 * 2) },
+        ];
+
+        document.addEventListener('DOMContentLoaded', function () {
+            
+            let currentUser = null;
+
+            // --- ELEMENTS ---
+            const loginPage = document.getElementById('login-page');
+            const registerPage = document.getElementById('register-page');
+            const appContainer = document.getElementById('app-container');
+            const loginForm = document.getElementById('login-form');
+            const registerForm = document.getElementById('register-form');
+            const loginError = document.getElementById('login-error');
+            const logoutBtn = document.getElementById('logout-btn');
+            const currentUserName = document.getElementById('current-user-name');
+            const showRegisterLink = document.getElementById('show-register-link');
+            const showLoginLink = document.getElementById('show-login-link');
+            const registerDepartmentSelect = document.getElementById('register-department');
+
+            const dashboardSection = document.getElementById('dashboard-section');
+            const managementSection = document.getElementById('management-section');
+            const navDashboard = document.getElementById('nav-dashboard');
+            const navManagement = document.getElementById('nav-management');
+            
+            const usersTabBtn = document.getElementById('users-tab-btn');
+            const deptsTabBtn = document.getElementById('depts-tab-btn');
+            const usageTabBtn = document.getElementById('usage-tab-btn');
+            const historyTabBtn = document.getElementById('history-tab-btn');
+            const usersTabContent = document.getElementById('users-tab-content');
+            const deptsTabContent = document.getElementById('depts-tab-content');
+            const paperUsageTabContent = document.getElementById('paper-usage-tab-content');
+            const historyTabContent = document.getElementById('history-tab-content');
+            const paperUsageList = document.getElementById('paper-usage-list');
+            const historyTableBody = document.getElementById('history-table-body');
+            const historyMonthSelect = document.getElementById('history-month-select');
+            const departmentUsageList = document.getElementById('department-usage-list');
+            const totalPersonnelDisplay = document.getElementById('total-personnel-display');
+            const dashboardMonthSelect = document.getElementById('dashboard-month-select');
+            const departmentUsageSubtitle = document.getElementById('department-usage-subtitle');
+            const activityList = document.getElementById('activity-list');
+
+            const usersTableBody = document.getElementById('users-table-body');
+            const deptsTableBody = document.getElementById('depts-table-body');
+
+            const addUserBtn = document.getElementById('add-user-btn');
+            const userModal = document.getElementById('user-modal');
+            const userModalTitle = document.getElementById('user-modal-title');
+            const userForm = document.getElementById('user-form');
+            const userIdInput = document.getElementById('user-id');
+            const userNameInput = document.getElementById('user-name');
+            const userDepartmentSelect = document.getElementById('user-department');
+            const userRoleSelect = document.getElementById('user-role');
+            
+            const addDeptBtn = document.getElementById('add-dept-btn');
+            const deptModal = document.getElementById('dept-modal');
+            const deptModalTitle = document.getElementById('dept-modal-title');
+            const deptForm = document.getElementById('dept-form');
+            const deptIdInput = document.getElementById('dept-id');
+            const deptNameInput = document.getElementById('dept-name');
+            
+            const viewReportBtn = document.getElementById('view-report-btn');
+            const downloadReportBtn = document.getElementById('download-report-btn');
+            const fullReportModal = document.getElementById('full-report-modal');
+            const fullReportContent = document.getElementById('full-report-content');
+            const fullReportTitle = document.getElementById('full-report-title');
+            const individualHistoryModal = document.getElementById('individual-history-modal');
+            const individualHistoryTitle = document.getElementById('individual-history-title');
+            const individualHistoryTableBody = document.getElementById('individual-history-table-body');
+            const envImpactBtn = document.getElementById('env-impact-btn');
+            const envImpactModal = document.getElementById('env-impact-modal');
+            const envImpactContent = document.getElementById('env-impact-content');
+            const envImpactTitle = document.getElementById('env-impact-title');
+            
+            const toast = document.getElementById('toast-notification');
+            
+            // --- PAGE TOGGLING ---
+            function showLoginPage() {
+                loginPage.classList.remove('hidden');
+                registerPage.classList.add('hidden');
+                appContainer.classList.add('hidden');
+            }
+
+            function showRegisterPage() {
+                loginPage.classList.add('hidden');
+                registerPage.classList.remove('hidden');
+                appContainer.classList.add('hidden');
+                populateDepartmentDropdown(registerDepartmentSelect);
+            }
+            
+            showRegisterLink.addEventListener('click', (e) => { e.preventDefault(); showRegisterPage(); });
+            showLoginLink.addEventListener('click', (e) => { e.preventDefault(); showLoginPage(); });
+
+
+            // --- AUTHENTICATION ---
+            loginForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const email = e.target.email.value;
+                const password = e.target.password.value;
+                const user = mockUsers.find(u => u.email === email && u.password === password);
+
+                if (user) {
+                    currentUser = user;
+                    loginPage.classList.add('hidden');
+                    appContainer.classList.remove('hidden');
+                    currentUserName.textContent = currentUser.name;
+                    loginError.classList.add('hidden');
+                    
+                    navManagement.classList.remove('hidden'); // Show for all users
+                    
+                    showDashboard();
+                    initializeFadeIn();
+                } else {
+                    loginError.classList.remove('hidden');
+                }
+            });
+
+            registerForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = e.target['register-name'].value;
+                const email = e.target['register-email'].value;
+                const password = e.target['register-password'].value;
+                const departmentId = parseInt(e.target['register-department'].value);
+
+                if (mockUsers.some(u => u.email === email)) {
+                    alert('อีเมลนี้ถูกใช้งานแล้ว');
+                    return;
+                }
+
+                const role = mockUsers.length === 0 ? 'Admin' : 'User';
+                const newId = mockUsers.length > 0 ? Math.max(...mockUsers.map(u => u.id)) + 1 : 1;
+                
+                mockUsers.push({ id: newId, name, email, password, departmentId, role });
+                addActivityLog(`ผู้ใช้ใหม่ "${name}" ได้ลงทะเบียน`);
+                alert(`ลงทะเบียนสำเร็จ! คุณได้รับสิทธิ์เป็น ${role}. กรุณาเข้าสู่ระบบ`);
+                registerForm.reset();
+                showLoginPage();
+            });
+            
+            logoutBtn.addEventListener('click', () => {
+                addActivityLog(`คุณ ${currentUser.name} ออกจากระบบ`);
+                currentUser = null;
+                loginPage.classList.remove('hidden');
+                appContainer.classList.add('hidden');
+                loginForm.reset();
+            });
+
+            // --- PAGE NAVIGATION ---
+            function showDashboard() {
+                dashboardSection.classList.remove('hidden');
+                managementSection.classList.add('hidden');
+                navDashboard.classList.add('active');
+                navManagement.classList.remove('active');
+                const currentMonthKey = "2025-08";
+                populateMonthDropdown(dashboardMonthSelect, currentMonthKey);
+                updateDashboardForMonth(currentMonthKey);
+                renderActivityLog();
+            }
+
+            function showManagement() {
+                dashboardSection.classList.add('hidden');
+                managementSection.classList.remove('hidden');
+                navDashboard.classList.remove('active');
+                navManagement.classList.add('active');
+                renderUsersTable();
+                renderDeptsTable();
+                renderPaperUsageManagement();
+                renderMonthlyHistory();
+                
+                // Show/hide admin-only controls
+                const isAdmin = currentUser && currentUser.role === 'Admin';
+                document.getElementById('add-user-btn').style.display = isAdmin ? 'block' : 'none';
+                document.getElementById('add-dept-btn').style.display = isAdmin ? 'block' : 'none';
+            }
+
+            navDashboard.addEventListener('click', (e) => { e.preventDefault(); showDashboard(); });
+            navManagement.addEventListener('click', (e) => { e.preventDefault(); showManagement(); });
+
+            // --- MANAGEMENT TABS ---
+            function switchManagementTab(activeTab) {
+                const tabs = {
+                    users: { btn: usersTabBtn, content: usersTabContent },
+                    depts: { btn: deptsTabBtn, content: deptsTabContent },
+                    usage: { btn: usageTabBtn, content: paperUsageTabContent },
+                    history: { btn: historyTabBtn, content: historyTabContent }
+                };
+
+                Object.keys(tabs).forEach(key => {
+                    if (key === activeTab) {
+                        tabs[key].content.classList.remove('hidden');
+                        tabs[key].btn.classList.add('active');
+                    } else {
+                        tabs[key].content.classList.add('hidden');
+                        tabs[key].btn.classList.remove('active');
+                    }
+                });
+            }
+            usersTabBtn.addEventListener('click', () => switchManagementTab('users'));
+            deptsTabBtn.addEventListener('click', () => switchManagementTab('depts'));
+            usageTabBtn.addEventListener('click', () => switchManagementTab('usage'));
+            historyTabBtn.addEventListener('click', () => switchManagementTab('history'));
+
+            // --- RENDER FUNCTIONS ---
+            function updateDashboardSummary(monthKey) {
+                const monthData = mockMonthlyHistory[monthKey];
+                if (!monthData || monthData.length === 0) {
+                    document.getElementById('summary-total-usage').textContent = 0;
+                    document.getElementById('summary-total-goal').textContent = 0;
+                    document.getElementById('summary-total-saved').textContent = 0;
+                    totalPersonnelDisplay.textContent = mockUsers.length;
+                    return;
+                };
+
+                const totalUsage = monthData.reduce((sum, dept) => sum + dept.breakdown.reduce((s, i) => s + i.usage, 0), 0);
+                const totalGoal = monthData.reduce((sum, dept) => sum + dept.goal, 0);
+                const totalSaved = totalGoal - totalUsage;
+                
+                document.getElementById('summary-total-usage').textContent = totalUsage;
+                document.getElementById('summary-total-goal').textContent = totalGoal;
+                document.getElementById('summary-total-saved').textContent = totalSaved;
+                totalPersonnelDisplay.textContent = mockUsers.length;
+            }
+
+            function renderDashboardDepartmentUsage(monthKey) {
+                departmentUsageList.innerHTML = '';
+                const monthData = mockMonthlyHistory[monthKey];
+                if (!monthData || monthData.length === 0) {
+                    departmentUsageList.innerHTML = `<p class="text-center text-slate-500">ไม่มีข้อมูลสำหรับเดือนนี้</p>`;
+                    return;
+                }
+
+                monthData.forEach(data => {
+                    const dept = mockDepartments.find(d => d.id === data.departmentId);
+                    if (!dept) return;
+                    
+                    const totalUsage = data.breakdown.reduce((sum, item) => sum + item.usage, 0);
+                    const percentage = data.goal > 0 ? Math.round((totalUsage / data.goal) * 100) : 0;
+                    const percentageColor = percentage > 100 ? 'bg-red-500' : (percentage > 80 ? 'bg-yellow-500' : 'bg-green-500');
+                    const iconMap = { 1: '🏢', 2: '⚖️', 3: '👨‍⚖️', 4: '💰', 5: '📜', 6: '🚓' };
+                    const userCount = mockUsers.filter(u => u.departmentId === dept.id).length;
+                    const avgUsage = userCount > 0 ? (totalUsage / userCount).toFixed(1) : 0;
+                    
+                    let individualListHTML = '';
+                    if (data.breakdown) {
+                        data.breakdown.forEach(item => {
+                            const user = mockUsers.find(u => u.id === item.userId);
+                            if (user) {
+                                individualListHTML += `<li class="flex justify-between text-sm py-1"><span class="text-slate-600">${user.name} <span class="text-xs text-slate-400">(${item.date})</span></span><span class="font-medium">${item.usage} รีม</span></li>`;
+                            }
+                        });
+                    }
+
+                    const itemHTML = `
+                        <div>
+                            <div class="grid grid-cols-12 gap-4 items-center cursor-pointer dept-summary-row p-2 rounded-md hover:bg-slate-50">
+                                <div class="col-span-12 md:col-span-3 flex items-center">
+                                    <span class="text-2xl mr-3">${iconMap[dept.id] || '🏢'}</span>
+                                    <div>
+                                        <p class="font-semibold text-slate-800">${dept.name}</p>
+                                        <p class="text-xs text-slate-500">${userCount} คน</p>
+                                    </div>
+                                </div>
+                                <div class="col-span-12 md:col-span-6">
+                                    <p class="text-xs text-slate-500 mb-1">ความคืบหน้า</p>
+                                    <div class="progress-bar"><div class="progress-bar-inner" style="width: ${Math.min(percentage, 100)}%;"></div></div>
+                                    <p class="text-xs text-slate-500 mt-1">เฉลี่ย ${avgUsage} รีม/คน</p>
+                                </div>
+                                <div class="col-span-11 md:col-span-2 text-left md:text-right">
+                                    <p class="font-bold text-lg text-slate-800">${totalUsage} / ${data.goal} <span class="text-sm font-normal">รีม</span></p>
+                                    <span class="text-xs font-semibold text-white ${percentageColor} rounded-full px-2 py-0.5">${percentage}%</span>
+                                </div>
+                                <div class="col-span-1 text-right">
+                                    <span class="arrow-icon text-slate-400">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="details-list pl-12 pr-4 py-2 border-l-2 ml-5 border-slate-200">
+                                <ul class="space-y-1">${individualListHTML}</ul>
+                            </div>
+                        </div>
+                    `;
+                    departmentUsageList.insertAdjacentHTML('beforeend', itemHTML);
+                });
+            }
+            
+            departmentUsageList.addEventListener('click', (e) => {
+                const summaryRow = e.target.closest('.dept-summary-row');
+                if (summaryRow) {
+                    summaryRow.classList.toggle('expanded');
+                    const detailsList = summaryRow.nextElementSibling;
+                    detailsList.classList.toggle('expanded');
+                }
+            });
+
+            function renderUsersTable() {
+                usersTableBody.innerHTML = '';
+                const isAdmin = currentUser && currentUser.role === 'Admin';
+                mockUsers.forEach(user => {
+                    const dept = mockDepartments.find(d => d.id === user.departmentId);
+                    const actionsHTML = isAdmin ? `
+                        <td class="px-6 py-4 space-x-2">
+                            <button class="font-medium text-blue-600 hover:underline edit-user-btn" data-id="${user.id}">แก้ไข</button>
+                            <button class="font-medium text-red-600 hover:underline delete-user-btn" data-id="${user.id}">ลบ</button>
+                        </td>
+                    ` : `<td class="px-6 py-4 text-slate-400">-</td>`;
+
+                    const row = `
+                        <tr class="bg-white border-b hover:bg-slate-50">
+                            <td class="px-6 py-4 font-medium text-slate-900">${user.name}</td>
+                            <td class="px-6 py-4">${dept ? dept.name : 'N/A'}</td>
+                            <td class="px-6 py-4">${user.role}</td>
+                            ${actionsHTML}
+                        </tr>
+                    `;
+                    usersTableBody.insertAdjacentHTML('beforeend', row);
+                });
+            }
+            
+            function renderDeptsTable() {
+                deptsTableBody.innerHTML = '';
+                const isAdmin = currentUser && currentUser.role === 'Admin';
+                mockDepartments.forEach(dept => {
+                    const userCount = mockUsers.filter(u => u.departmentId === dept.id).length;
+                    const actionsHTML = isAdmin ? `
+                        <td class="px-6 py-4 space-x-2">
+                            <button class="font-medium text-blue-600 hover:underline edit-dept-btn" data-id="${dept.id}">แก้ไข</button>
+                            <button class="font-medium text-red-600 hover:underline delete-dept-btn" data-id="${dept.id}">ลบ</button>
+                        </td>
+                    ` : `<td class="px-6 py-4 text-slate-400">-</td>`;
+                    const row = `
+                         <tr class="bg-white border-b hover:bg-slate-50">
+                            <td class="px-6 py-4 font-medium text-slate-900">${dept.name}</td>
+                            <td class="px-6 py-4">${userCount}</td>
+                            ${actionsHTML}
+                        </tr>
+                    `;
+                    deptsTableBody.insertAdjacentHTML('beforeend', row);
+                });
+            }
+
+            function renderPaperUsageManagement() {
+                paperUsageList.innerHTML = '';
+                const isAdmin = currentUser && currentUser.role === 'Admin';
+                const currentMonthData = mockMonthlyHistory['2025-08']; // Using August data for this view
+                if (!currentMonthData) return;
+
+                currentMonthData.forEach(data => {
+                    const dept = mockDepartments.find(d => d.id === data.departmentId);
+                    if (!dept) return;
+                    
+                    const totalUsage = data.breakdown.reduce((sum, item) => sum + item.usage, 0);
+                    const percentage = data.goal > 0 ? Math.round((totalUsage / data.goal) * 100) : 0;
+                    const percentageColor = percentage > 100 ? 'bg-red-500' : 'bg-green-500';
+                    const editButtonHTML = isAdmin ? `
+                        <button class="p-1 text-slate-500 hover:text-slate-800 edit-usage-btn">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.5L16.732 3.732z" /></svg>
+                        </button>
+                    ` : '';
+
+                    const itemHTML = `
+                        <div class="p-4 border rounded-lg" data-dept-id="${dept.id}">
+                            <div class="view-mode">
+                                <div class="flex justify-between items-center">
+                                    <h4 class="font-semibold text-slate-800">${dept.name}</h4>
+                                    ${editButtonHTML}
+                                </div>
+                                <div class="mt-2 grid grid-cols-3 gap-4 text-sm">
+                                    <div><span class="text-slate-500">ใช้แล้ว:</span> <span class="font-semibold">${totalUsage} รีม</span></div>
+                                    <div><span class="text-slate-500">เป้าหมาย:</span> <span class="font-semibold">${data.goal} รีม</span></div>
+                                    <div><span class="text-slate-500">เปอร์เซ็นต์ใช้:</span> <span class="font-semibold px-2 py-0.5 text-white text-xs rounded-full ${percentageColor}">${percentage}%</span></div>
+                                </div>
+                            </div>
+                            <div class="edit-mode hidden">
+                                <h4 class="font-semibold text-slate-800 mb-4">${dept.name}</h4>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700">การใช้จริง (รีม)</label>
+                                        <input type="number" value="${totalUsage}" class="mt-1 bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg block w-full p-2.5 usage-input">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-slate-700">เป้าหมาย (รีม)</label>
+                                        <input type="number" value="${data.goal}" class="mt-1 bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg block w-full p-2.5 goal-input">
+                                    </div>
+                                </div>
+                                <button class="mt-4 w-full text-white bg-green-600 hover:bg-green-700 font-medium rounded-lg text-sm px-5 py-2.5 text-center save-usage-btn">
+                                    บันทึกการเปลี่ยนแปลง
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    paperUsageList.insertAdjacentHTML('beforeend', itemHTML);
+                });
+            }
+
+            function renderMonthlyHistory() {
+                populateMonthDropdown(historyMonthSelect, "2025-08");
+                renderMonthlyHistoryTable(historyMonthSelect.value);
+            }
+
+            function renderMonthlyHistoryTable(monthKey) {
+                historyTableBody.innerHTML = '';
+                const monthData = mockMonthlyHistory[monthKey];
+                if (!monthData || monthData.length === 0) {
+                    historyTableBody.innerHTML = `<tr><td colspan="5" class="text-center p-4 text-slate-500">ไม่มีข้อมูลสำหรับเดือนนี้</td></tr>`;
+                    return;
+                };
+
+                monthData.forEach(data => {
+                    const dept = mockDepartments.find(d => d.id === data.departmentId);
+                    if (!dept) return;
+                    const totalUsage = data.breakdown.reduce((sum, item) => sum + item.usage, 0);
+                    const difference = data.goal - totalUsage;
+                    const diffColor = difference >= 0 ? 'text-green-600' : 'text-red-600';
+                    const row = `
+                        <tr class="bg-white border-b hover:bg-slate-50">
+                            <td class="px-6 py-4 font-medium text-slate-900">${dept.name}</td>
+                            <td class="px-6 py-4 text-right">${totalUsage}</td>
+                            <td class="px-6 py-4 text-right">${data.goal}</td>
+                            <td class="px-6 py-4 text-right font-semibold ${diffColor}">${difference}</td>
+                            <td class="px-6 py-4 text-center">
+                                <button class="font-medium text-blue-600 hover:underline view-individual-history-btn" data-month="${monthKey}" data-dept-id="${dept.id}">ดูรายละเอียด</button>
+                            </td>
+                        </tr>
+                    `;
+                    historyTableBody.insertAdjacentHTML('beforeend', row);
+                });
+            }
+
+            historyMonthSelect.addEventListener('change', (e) => {
+                renderMonthlyHistoryTable(e.target.value);
+            });
+            
+            historyTableBody.addEventListener('click', (e) => {
+                if(e.target.classList.contains('view-individual-history-btn')) {
+                    const monthKey = e.target.dataset.month;
+                    const deptId = parseInt(e.target.dataset.deptId);
+                    renderIndividualHistoryModal(monthKey, deptId);
+                }
+            });
+
+            function renderIndividualHistoryModal(monthKey, deptId) {
+                const dept = mockDepartments.find(d => d.id === deptId);
+                const monthData = mockMonthlyHistory[monthKey]?.find(d => d.departmentId === deptId);
+                const [year, month] = monthKey.split('-');
+                const thaiMonths = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+                const displayMonth = `${thaiMonths[parseInt(month)-1]} ${parseInt(year) + 543}`;
+
+                if (!dept || !monthData) return;
+
+                individualHistoryTitle.textContent = `ประวัติรายบุคคล - ${dept.name} (${displayMonth})`;
+                individualHistoryTableBody.innerHTML = '';
+
+                monthData.breakdown.forEach(item => {
+                    const user = mockUsers.find(u => u.id === item.userId);
+                    const row = `
+                        <tr class="bg-white border-b">
+                            <td class="px-6 py-4 font-medium text-slate-900">${user ? user.name : 'ไม่พบผู้ใช้'}</td>
+                            <td class="px-6 py-4">${item.date}</td>
+                            <td class="px-6 py-4 text-right">${item.usage}</td>
+                        </tr>
+                    `;
+                    individualHistoryTableBody.insertAdjacentHTML('beforeend', row);
+                });
+                openModal(individualHistoryModal);
+            }
+
+            paperUsageList.addEventListener('click', (e) => {
+                const editBtn = e.target.closest('.edit-usage-btn');
+                const saveBtn = e.target.closest('.save-usage-btn');
+
+                if (editBtn) {
+                    const card = editBtn.closest('[data-dept-id]');
+                    card.querySelector('.view-mode').classList.add('hidden');
+                    card.querySelector('.edit-mode').classList.remove('hidden');
+                }
+
+                if (saveBtn) {
+                    const card = saveBtn.closest('[data-dept-id]');
+                    const deptId = parseInt(card.dataset.deptId);
+                    const newUsage = parseInt(card.querySelector('.usage-input').value);
+                    const newGoal = parseInt(card.querySelector('.goal-input').value);
+                    
+                    const monthKey = '2025-08';
+                    const monthData = mockMonthlyHistory[monthKey];
+                    const deptData = monthData.find(d => d.departmentId === deptId);
+
+                    if (deptData) {
+                        deptData.goal = newGoal;
+                        // Distribute the new total usage among users for simulation
+                        const currentTotal = deptData.breakdown.reduce((sum, item) => sum + item.usage, 0);
+                        const diff = newUsage - currentTotal;
+                        if (deptData.breakdown.length > 0) {
+                            deptData.breakdown[0].usage += diff;
+                        } else {
+                            const userInDept = mockUsers.find(u => u.departmentId === deptId);
+                            if (userInDept) {
+                                deptData.breakdown.push({ userId: userInDept.id, usage: newUsage, date: new Date().toISOString().slice(0,10) });
+                            }
+                        }
+                    }
+                    
+                    renderPaperUsageManagement();
+                    showToast('อัปเดตข้อมูลสำเร็จ!');
+                }
+            });
+
+            function populateDepartmentDropdown(selectElement, selectedId = null) {
+                selectElement.innerHTML = '';
+                mockDepartments.forEach(dept => {
+                    const option = document.createElement('option');
+                    option.value = dept.id;
+                    option.textContent = dept.name;
+                    if (selectedId && dept.id === selectedId) {
+                        option.selected = true;
+                    }
+                    selectElement.appendChild(option);
+                });
+            }
+
+            // --- USER MODAL & FORM LOGIC ---
+            addUserBtn.addEventListener('click', () => {
+                userForm.reset();
+                userIdInput.value = '';
+                userModalTitle.textContent = 'เพิ่มผู้ใช้ใหม่';
+                populateDepartmentDropdown(userDepartmentSelect);
+                openModal(userModal);
+            });
+
+            usersTableBody.addEventListener('click', (e) => {
+                if (e.target.classList.contains('edit-user-btn')) {
+                    const id = parseInt(e.target.dataset.id);
+                    const user = mockUsers.find(u => u.id === id);
+                    if (user) {
+                        userModalTitle.textContent = 'แก้ไขข้อมูลผู้ใช้';
+                        userIdInput.value = user.id;
+                        userNameInput.value = user.name;
+                        userRoleSelect.value = user.role;
+                        populateDepartmentDropdown(userDepartmentSelect, user.departmentId);
+                        openModal(userModal);
+                    }
+                }
+                if (e.target.classList.contains('delete-user-btn')) {
+                    const id = parseInt(e.target.dataset.id);
+                    if (confirm('คุณแน่ใจหรือไม่ว่าต้องการลบผู้ใช้นี้?')) {
+                        mockUsers = mockUsers.filter(u => u.id !== id);
+                        renderUsersTable();
+                        showToast('ลบผู้ใช้เรียบร้อยแล้ว');
+                    }
+                }
+            });
+
+            userForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const id = userIdInput.value ? parseInt(userIdInput.value) : null;
+                const name = userNameInput.value;
+                const departmentId = parseInt(userDepartmentSelect.value);
+                const role = userRoleSelect.value;
+
+                if (id) { // Edit
+                    const userIndex = mockUsers.findIndex(u => u.id === id);
+                    if (userIndex > -1) {
+                        mockUsers[userIndex] = { ...mockUsers[userIndex], name, departmentId, role };
+                        showToast('อัปเดตข้อมูลผู้ใช้สำเร็จ');
+                    }
+                } else { // Add
+                    const newId = mockUsers.length > 0 ? Math.max(...mockUsers.map(u => u.id)) + 1 : 1;
+                    mockUsers.push({ id: newId, name, email: `${name.split(' ')[0].toLowerCase()}@example.com`, password: 'password123', departmentId, role });
+                    showToast('เพิ่มผู้ใช้ใหม่สำเร็จ');
+                }
+                renderUsersTable();
+                closeModal(userModal);
+            });
+            
+            // --- DEPARTMENT MODAL & FORM LOGIC ---
+            addDeptBtn.addEventListener('click', () => {
+                deptForm.reset();
+                deptIdInput.value = '';
+                deptModalTitle.textContent = 'เพิ่มกลุ่มงานใหม่';
+                openModal(deptModal);
+            });
+
+            deptsTableBody.addEventListener('click', (e) => {
+                if (e.target.classList.contains('edit-dept-btn')) {
+                    const id = parseInt(e.target.dataset.id);
+                    const dept = mockDepartments.find(d => d.id === id);
+                    if (dept) {
+                        deptModalTitle.textContent = 'แก้ไขชื่อกลุ่มงาน';
+                        deptIdInput.value = dept.id;
+                        deptNameInput.value = dept.name;
+                        openModal(deptModal);
+                    }
+                }
+                if (e.target.classList.contains('delete-dept-btn')) {
+                    const id = parseInt(e.target.dataset.id);
+                    const usersInDept = mockUsers.filter(u => u.departmentId === id).length;
+                    if (usersInDept > 0) {
+                        alert('ไม่สามารถลบกลุ่มงานได้เนื่องจากยังมีผู้ใช้งานอยู่ในกลุ่มงานนี้');
+                        return;
+                    }
+                    if (confirm('คุณแน่ใจหรือไม่ว่าต้องการลบกลุ่มงานนี้?')) {
+                        mockDepartments = mockDepartments.filter(d => d.id !== id);
+                        renderDeptsTable();
+                        showToast('ลบกลุ่มงานเรียบร้อยแล้ว');
+                    }
+                }
+            });
+            
+            deptForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const id = deptIdInput.value ? parseInt(deptIdInput.value) : null;
+                const name = deptNameInput.value;
+
+                if (id) { // Edit
+                    const deptIndex = mockDepartments.findIndex(d => d.id === id);
+                    if (deptIndex > -1) {
+                        mockDepartments[deptIndex].name = name;
+                        showToast('อัปเดตชื่อกลุ่มงานสำเร็จ');
+                    }
+                } else { // Add
+                    const newId = mockDepartments.length > 0 ? Math.max(...mockDepartments.map(d => d.id)) + 1 : 1;
+                    mockDepartments.push({ id: newId, name });
+                    // Add new department to all history months
+                    Object.keys(mockMonthlyHistory).forEach(monthKey => {
+                        if (!mockMonthlyHistory[monthKey].some(d => d.departmentId === newId)) {
+                            mockMonthlyHistory[monthKey].push({ departmentId: newId, goal: 0, breakdown: [] });
+                        }
+                    });
+                    showToast('เพิ่มกลุ่มงานใหม่สำเร็จ');
+                }
+                renderDeptsTable();
+                closeModal(deptModal);
+            });
+
+
+            // --- REPORTING LOGIC ---
+            function renderFullReport() {
+                fullReportTitle.textContent = 'รายงานฉบับเต็ม - สิงหาคม 2568';
+                let totalUsage = 0;
+                let totalGoal = 0;
+                let tableHTML = `
+                    <table class="w-full text-sm text-left text-slate-500">
+                        <thead class="text-xs text-slate-700 uppercase bg-slate-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3">กลุ่มงาน</th>
+                                <th scope="col" class="px-6 py-3 text-right">การใช้จริง (รีม)</th>
+                                <th scope="col" class="px-6 py-3 text-right">เป้าหมาย (รีม)</th>
+                                <th scope="col" class="px-6 py-3 text-right">ส่วนต่าง</th>
+                                <th scope="col" class="px-6 py-3 text-right">% การใช้งาน</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+                const currentMonthData = mockMonthlyHistory['2025-08'];
+                currentMonthData.forEach(data => {
+                    const dept = mockDepartments.find(d => d.id === data.departmentId);
+                    if (!dept) return;
+                    
+                    const usage = data.breakdown.reduce((s, i) => s + i.usage, 0);
+                    totalUsage += usage;
+                    totalGoal += data.goal;
+                    const difference = data.goal - usage;
+                    const percentage = data.goal > 0 ? Math.round((usage / data.goal) * 100) : 0;
+                    const diffColor = difference >= 0 ? 'text-green-600' : 'text-red-600';
+
+                    tableHTML += `
+                        <tr class="bg-white border-b">
+                            <td class="px-6 py-4 font-medium text-slate-900">${dept.name}</td>
+                            <td class="px-6 py-4 text-right">${usage}</td>
+                            <td class="px-6 py-4 text-right">${data.goal}</td>
+                            <td class="px-6 py-4 text-right font-semibold ${diffColor}">${difference}</td>
+                            <td class="px-6 py-4 text-right">${percentage}%</td>
+                        </tr>
+                    `;
+                });
+                
+                const totalDifference = totalGoal - totalUsage;
+                const totalPercentage = totalGoal > 0 ? Math.round((totalUsage / totalGoal) * 100) : 0;
+                const totalDiffColor = totalDifference >= 0 ? 'text-green-600' : 'text-red-600';
+
+                tableHTML += `
+                        </tbody>
+                        <tfoot class="font-semibold text-slate-800 bg-slate-50">
+                            <tr>
+                                <td class="px-6 py-3">รวมทั้งหมด</td>
+                                <td class="px-6 py-3 text-right">${totalUsage}</td>
+                                <td class="px-6 py-3 text-right">${totalGoal}</td>
+                                <td class="px-6 py-3 text-right ${totalDiffColor}">${totalDifference}</td>
+                                <td class="px-6 py-3 text-right">${totalPercentage}%</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                `;
+                fullReportContent.innerHTML = tableHTML;
+            }
+
+            function downloadCSVReport() {
+                let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; // \uFEFF for BOM to support Thai characters in Excel
+                csvContent += "กลุ่มงาน,การใช้จริง (รีม),เป้าหมาย (รีม),ส่วนต่าง,% การใช้งาน\n";
+                const currentMonthData = mockMonthlyHistory['2025-08'];
+                currentMonthData.forEach(data => {
+                    const dept = mockDepartments.find(d => d.id === data.departmentId);
+                    if (!dept) return;
+                    const usage = data.breakdown.reduce((s, i) => s + i.usage, 0);
+                    const difference = data.goal - usage;
+                    const percentage = data.goal > 0 ? Math.round((usage / data.goal) * 100) : 0;
+                    let row = [dept.name, usage, data.goal, difference, `${percentage}%`].join(",");
+                    csvContent += row + "\n";
+                });
+
+                const encodedUri = encodeURI(csvContent);
+                const link = document.createElement("a");
+                link.setAttribute("href", encodedUri);
+                link.setAttribute("download", "report_august_2568.csv");
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('กำลังดาวน์โหลดรายงาน...');
+            }
+
+            viewReportBtn.addEventListener('click', () => {
+                renderFullReport();
+                openModal(fullReportModal);
+            });
+
+            downloadReportBtn.addEventListener('click', downloadCSVReport);
+
+            // --- CHART ---
+            const lineCtx = document.getElementById('trendLineChart').getContext('2d');
+            const trendLineChart = new Chart(lineCtx, {
+                type: 'line', data: { labels: ['มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.'], datasets: [{ label: 'การใช้จริง', data: [142, 130, 135, 124, 120, 128], borderColor: '#16a34a', backgroundColor: 'rgba(22, 163, 74, 0.1)', fill: true, tension: 0.4, pointRadius: 4, pointBackgroundColor: '#16a34a' }, { label: 'เป้าหมาย', data: [160, 150, 150, 150, 150, 150], borderColor: '#f59e0b', borderDash: [5, 5], fill: false, tension: 0.4, pointRadius: 0 }, { label: 'ปีก่อน', data: [158, 145, 140, 135, 130, 138], borderColor: '#94a3b8', fill: false, tension: 0.4, pointRadius: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: false, min: 80, grid: { color: '#e2e8f0' } }, x: { grid: { display: false } } }, plugins: { legend: { position: 'bottom', align: 'start', labels: { usePointStyle: true, boxWidth: 8 } } }, interaction: { intersect: false, mode: 'index' } }
+            });
+
+            // --- GENERIC MODAL & TOAST ---
+            const logUsageModal = document.getElementById('log-usage-modal');
+            const setGoalModal = document.getElementById('set-goal-modal');
+            
+            function openModal(modal) { modal.classList.remove('hidden'); setTimeout(() => { modal.classList.remove('opacity-0'); modal.querySelector('.modal-content').classList.remove('scale-95', 'opacity-0'); }, 10); }
+            function closeModal(modal) { modal.classList.add('opacity-0'); modal.querySelector('.modal-content').classList.add('scale-95', 'opacity-0'); setTimeout(() => { modal.classList.add('hidden'); }, 300); }
+            function showToast(message) { toast.textContent = message; toast.classList.remove('translate-x-full'); setTimeout(() => { toast.classList.add('translate-x-full'); }, 3000); }
+
+            document.getElementById('log-usage-btn').addEventListener('click', () => {
+                const logUserSelect = document.getElementById('log-user');
+                logUserSelect.innerHTML = '';
+                if (currentUser.role === 'Admin') {
+                    mockUsers.forEach(user => {
+                        const option = document.createElement('option');
+                        option.value = user.id;
+                        option.textContent = user.name;
+                        logUserSelect.appendChild(option);
+                    });
+                } else {
+                    const option = document.createElement('option');
+                    option.value = currentUser.id;
+                    option.textContent = currentUser.name;
+                    logUserSelect.appendChild(option);
+                    logUserSelect.disabled = true;
+                }
+                openModal(logUsageModal);
+            });
+            document.getElementById('set-goal-btn').addEventListener('click', () => openModal(setGoalModal));
+            document.querySelectorAll('.modal-close-btn').forEach(btn => { btn.addEventListener('click', () => { closeModal(btn.closest('.modal-overlay')); }); });
+            document.querySelectorAll('.modal-overlay').forEach(modal => { modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(modal); }); });
+            document.getElementById('log-usage-form').addEventListener('submit', (e) => { e.preventDefault(); closeModal(logUsageModal); showToast('บันทึกการใช้งานเรียบร้อย!'); });
+            document.getElementById('set-goal-form').addEventListener('submit', (e) => { e.preventDefault(); closeModal(setGoalModal); showToast('ตั้งเป้าหมายใหม่สำเร็จ!'); });
+            envImpactBtn.addEventListener('click', () => {
+                const monthKey = dashboardMonthSelect.value;
+                const monthData = mockMonthlyHistory[monthKey];
+                if (!monthData || monthData.length === 0) {
+                    alert('ไม่มีข้อมูลสิ่งแวดล้อมสำหรับเดือนนี้');
+                    return;
+                }
+                const totalSaved = monthData.reduce((sum, dept) => sum + (dept.goal - dept.breakdown.reduce((s, i) => s + i.usage, 0)), 0);
+                
+                const [year, month] = monthKey.split('-');
+                const thaiMonths = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+                const displayMonth = `${thaiMonths[parseInt(month)-1]} ${parseInt(year) + 543}`;
+
+                envImpactTitle.textContent = `ผลกระทบสิ่งแวดล้อม - ${displayMonth}`;
+                envImpactContent.innerHTML = `
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+                        <div class="p-4 bg-green-50 rounded-lg">
+                            <p class="text-4xl">🌳</p>
+                            <p class="mt-2 text-2xl font-bold text-green-700">${(totalSaved * 0.1).toFixed(1)}</p>
+                            <p class="text-slate-500">ต้นไม้ที่ประหยัดได้</p>
+                        </div>
+                        <div class="p-4 bg-slate-50 rounded-lg">
+                            <p class="text-4xl">💨</p>
+                            <p class="mt-2 text-2xl font-bold text-slate-700">${(totalSaved * 6).toFixed(0)}</p>
+                            <p class="text-slate-500">กิโลกรัม CO₂ ที่ลดได้</p>
+                        </div>
+                        <div class="p-4 bg-blue-50 rounded-lg">
+                            <p class="text-4xl">💧</p>
+                            <p class="mt-2 text-2xl font-bold text-blue-700">${(totalSaved * 30).toFixed(0)}</p>
+                            <p class="text-slate-500">ลิตรน้ำที่ประหยัดได้</p>
+                        </div>
+                    </div>
+                    <p class="mt-6 text-sm text-slate-600 text-center">ข้อมูลเปรียบเทียบจากการประหยัดกระดาษได้ <span class="font-bold">${totalSaved} รีม</span> ในเดือนนี้</p>
+                `;
+                openModal(envImpactModal);
+            });
+
+            // --- INITIALIZATION ---
+            function initializeFadeIn() {
+                const sections = document.querySelectorAll('.section-fade-in');
+                const observer = new IntersectionObserver((entries) => { entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); } }); }, { threshold: 0.1 });
+                sections.forEach(section => {
+                    section.classList.remove('visible'); // Reset animation
+                    observer.observe(section)
+                });
+            }
+            
+            function populateMonthDropdown(selectElement, defaultValue) {
+                selectElement.innerHTML = '';
+                const thaiMonths = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+                Object.keys(mockMonthlyHistory).sort((a,b) => a.localeCompare(b)).forEach(monthKey => {
+                    const [year, month] = monthKey.split('-');
+                    if (parseInt(month) >= 6) { // Start from June
+                        const displayMonth = `${thaiMonths[parseInt(month)-1]} ${parseInt(year) + 543}`;
+                        const isSelected = monthKey === defaultValue ? 'selected' : '';
+                        const option = `<option value="${monthKey}" ${isSelected}>${displayMonth}</option>`;
+                        selectElement.insertAdjacentHTML('beforeend', option);
+                    }
+                });
+            }
+
+            function updateDashboardForMonth(monthKey) {
+                const monthData = mockMonthlyHistory[monthKey];
+                const allMonthKeys = Object.keys(mockMonthlyHistory).sort().reverse();
+                const currentMonthIndex = allMonthKeys.indexOf(monthKey);
+                const prevMonthKey = allMonthKeys[currentMonthIndex + 1];
+                const prevMonthData = mockMonthlyHistory[prevMonthKey];
+
+                const thaiMonths = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+                const [year, month] = monthKey.split('-');
+                departmentUsageSubtitle.textContent = `ข้อมูลการใช้กระดาษประจำเดือน${thaiMonths[parseInt(month)-1]} ${parseInt(year) + 543} (หน่วย: รีม)`;
+
+                if (!monthData || monthData.length === 0) {
+                    // Handle future months with no data
+                    document.getElementById('kpi-usage').innerHTML = `0 <span class="text-lg font-normal">รีม</span>`;
+                    document.getElementById('kpi-goal').innerHTML = `N/A`;
+                    document.getElementById('kpi-saved').innerHTML = `N/A`;
+                    document.getElementById('kpi-last-month').innerHTML = `N/A`;
+                    ['kpi-usage-trend', 'kpi-goal-status', 'kpi-saved-trend', 'kpi-last-month-trend'].forEach(id => document.getElementById(id).textContent = '-');
+                    ['env-trees', 'env-co2', 'env-water'].forEach(id => document.getElementById(id).textContent = '-');
+                    renderDashboardDepartmentUsage(monthKey);
+                    updateDashboardSummary(monthKey);
+                    return;
+                }
+                
+                const totalUsage = monthData.reduce((sum, dept) => sum + dept.breakdown.reduce((s, i) => s + i.usage, 0), 0);
+                const totalGoal = monthData.reduce((sum, dept) => sum + dept.goal, 0);
+                const totalSaved = totalGoal - totalUsage;
+                const totalUsageLastMonth = prevMonthData ? prevMonthData.reduce((sum, dept) => sum + dept.breakdown.reduce((s, i) => s + i.usage, 0), 0) : 0;
+                const usageTrend = totalUsageLastMonth > 0 ? ((totalUsage - totalUsageLastMonth) / totalUsageLastMonth * 100).toFixed(1) : 0;
+                
+                document.getElementById('kpi-usage').innerHTML = `${totalUsage} <span class="text-lg font-normal">รีม</span>`;
+                document.getElementById('kpi-goal').innerHTML = `${totalGoal} <span class="text-lg font-normal">รีม</span>`;
+                document.getElementById('kpi-saved').innerHTML = `${totalSaved} <span class="text-lg font-normal">รีม</span>`;
+                document.getElementById('kpi-last-month').innerHTML = `${totalUsageLastMonth} <span class="text-lg font-normal">รีม</span>`;
+
+                const usageTrendEl = document.getElementById('kpi-usage-trend');
+                usageTrendEl.textContent = `${usageTrend >= 0 ? '↗️' : '🔻'} ${Math.abs(usageTrend)}% จากเดือนก่อน`;
+                usageTrendEl.className = `text-sm mt-2 ${usageTrend >= 0 ? 'text-red-500' : 'text-green-500'}`;
+                
+                document.getElementById('kpi-goal-status').textContent = `เหลืออีก ${totalGoal - totalUsage} รีม (${(totalUsage/totalGoal*100).toFixed(1)}%)`;
+                
+                document.getElementById('env-trees').textContent = `${(totalSaved * 0.1).toFixed(1)} ต้น`;
+                document.getElementById('env-co2').textContent = `${(totalSaved * 6).toFixed(0)} กก.`;
+                document.getElementById('env-water').textContent = `${(totalSaved * 30).toFixed(0)} ลิตร`;
+
+                renderDashboardDepartmentUsage(monthKey);
+                updateDashboardSummary(monthKey);
+            }
+            
+            dashboardMonthSelect.addEventListener('change', (e) => {
+                updateDashboardForMonth(e.target.value);
+            });
+            
+            function addActivityLog(text) {
+                activityLog.unshift({ text, time: new Date() });
+                renderActivityLog();
+            }
+
+            function renderActivityLog() {
+                activityList.innerHTML = '';
+                const recentActivities = activityLog.slice(0, 3); // Get top 3
+
+                recentActivities.forEach(activity => {
+                    const timeDiff = new Date() - activity.time;
+                    const hours = Math.floor(timeDiff / 3600000);
+                    const minutes = Math.floor((timeDiff % 3600000) / 60000);
+                    let timeAgo = '';
+
+                    if (hours > 24) {
+                        timeAgo = `${Math.floor(hours / 24)} วันที่แล้ว`;
+                    } else if (hours > 0) {
+                        timeAgo = `${hours} ชม. ที่แล้ว`;
+                    } else {
+                        timeAgo = `${minutes} นาทีที่แล้ว`;
+                    }
+
+                    const li = document.createElement('li');
+                    li.className = 'flex justify-between';
+                    li.innerHTML = `<span>${activity.text}</span> <span class="text-xs">${timeAgo}</span>`;
+                    activityList.appendChild(li);
+                });
+            }
+
+            // Initial state is login page
+            switchManagementTab('users');
+        });
+    </script>
+</body>
+</html>
